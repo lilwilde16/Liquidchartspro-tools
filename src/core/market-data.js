@@ -14,6 +14,9 @@
 
   function getInstrument(instrumentId) {
     const Framework = Core.ensureFramework();
+    if (!Framework.Instruments || typeof Framework.Instruments.getOrBlank !== "function") {
+      throw new Error("Market data unavailable — not embedded in a LiquidCharts widget.");
+    }
     return Framework.Instruments.getOrBlank(instrumentId);
   }
 

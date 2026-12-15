@@ -19,6 +19,7 @@
   function val(id, d) { var el = $(id); if (!el) return d; return (el.value != null && el.value !== "" ? el.value : d); }
   function num(id, d) { var el = $(id); if (!el) return d; var n = parseFloat(el.value); return Number.isFinite(n) ? n : d; }
   function int(id, d) { var el = $(id); if (!el) return d; var n = parseInt(el.value, 10); return Number.isFinite(n) ? n : d; }
+  function safePip(id, p) { var t = num(id, 0); if (t) return t; try { return MarketData.getPipSize(p) || 0; } catch (e) { return 0; } }
   function fmt(n, dp) { n = Number(n); return Number.isFinite(n) ? n.toFixed(dp == null ? 2 : dp) : "—"; }
   function ts() { return new Date().toISOString().slice(11, 19); }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]; }); }
@@ -308,7 +309,7 @@
       if (pos.side === "BUY" && ((pos.tp && px >= pos.tp) || (pos.sl && px <= pos.sl))) act = "exit";
       if (pos.side === "SELL" && ((pos.tp && px <= pos.tp) || (pos.sl && px >= pos.sl))) act = "exit";
     }
-    var tpTicks = num("liveTpTicks", 0), slTicks = num("liveSlTicks", 0), tick = num("toolTickSize", 0) || MarketData.getPipSize(p) || 0;
+    var tpTicks = num("liveTpTicks", 0), slTicks = num("liveSlTicks", 0), tick = safePip("toolTickSize", p);
     if (act === "exit" && pos) { closeSim(p, pos, px, "tp/sl"); }
     if (act === "open" || act === "flip") {
       if (act === "flip" && pos) { rec("action", "Signal flipped " + p + " " + pos.side + " → " + signalSide + " @ " + fmt(px, 2), {pair:p, from:pos.side, to:signalSide, px:px}); closeSim(p, pos, px, "flip"); }
@@ -650,7 +651,8 @@
       renderBacktestResults(sim, res);
       txt("btStatus", "done — " + (res.verification && res.verification.strategy) + ", " + sim.trades.length + " trades");
       log("Backtest complete: " + sim.trades.length + " trades, win " + sim.winRate + "%, PnL " + fmt(sim.totalPnl, 2) + " pts", "ok");
-    }).catch(function (e) { dis("btnRunStrategyBacktest", false); txt("btStatus", "error: " + e.message); log("Backtest error: " + e.message, "err"); });
+      rec("backtest", "Backtest " + k + " " + input.instrumentId + ": " + sim.trades.length + " trades, win " + sim.winRate + "%, PnL " + (sim.totalPnl >= 0 ? "+" : "") + fmt(sim.totalPnl, 2) + " pts, maxDD " + fmt(sim.maxDrawdown, 2), {strategy:k, pair:input.instrumentId, trades:sim.trades.length, winRate:sim.winRate, pnl:sim.totalPnl, maxDD:sim.maxDrawdown, tf:input.timeframeSec, lookback:input.lookback}, "ok");
+    }).catch(function (e) { dis("btnRunStrategyBacktest", false); txt("btStatus", "error: " + e.message); log("Backtest error: " + e.message, "err"); rec("error", "Backtest " + k + " failed: " + e.message, {strategy:k}); });
   }
 
   /* Forward-fill simulation over a chronological signal list.
@@ -695,16 +697,16 @@
   /* ------------------------------- TOOLS tab ----------------------------- */
   function calcPreview() {
     var p = val("toolActionInstrument", "NAS100"); var side = $("toolSide") ? $("toolSide").value : "BUY";
-    var tp = num("toolTpTicks", 0), sl = num("toolSlTicks", 0), tick = num("toolTickSize", 0) || MarketData.getPipSize(p) || 0;
+    var tp = num("toolTpTicks", 0), sl = num("toolSlTicks", 0), tick = safePip("toolTickSize", p);
     var px = null; try { px = MarketData.getBidAsk(p); } catch (e) {}
     var base = px && px.ok ? (side === "BUY" ? px.ask : px.bid) : null;
     var out = base == null ? "no market data (not connected?)" :
       "base " + fmt(base, 2) + " · TP " + (side === "BUY" ? "+" : "−") + fmt(tp * tick, 2) + " · SL " + (side === "BUY" ? "−" : "+") + fmt(sl * tick, 2);
-    txt("toolActionStatus", out); log("Calc: " + out);
+    txt("toolActionStatus", out); log("Calc: " + out); rec("action", "TP/SL calc " + side + " " + p + ": " + out, {pair:p, side:side, tpTicks:tp, slTicks:sl, tick:tick});
   }
   function manualTrade(side) {
     var p = val("toolActionInstrument", "NAS100"); var lots = num("toolActionLots", 0.01);
-    var tp = num("toolTpTicks", 0), sl = num("toolSlTicks", 0), tick = num("toolTickSize", 0) || MarketData.getPipSize(p) || 0;
+    var tp = num("toolTpTicks", 0), sl = num("toolSlTicks", 0), tick = safePip("toolTickSize", p);
     if (state.execMode === "live" && !armed()) { log("LIVE order needs a double-click arm. Clicked once — click again to send.", "warn"); arm(); rec("action", "LIVE manual " + side + " " + p + " armed (click again to send)", {pair:p, side:side, lots:lots}, "warn"); return; }
     if (state.execMode === "live") {
       sendRealOrder(p, side, lots, tp, sl, tick);
@@ -742,6 +744,7 @@
     try { out.push("account=" + JSON.stringify(MarketData.getAccountSnapshot())); } catch (e) { out.push("account error " + e.message); }
     selectedPairs().forEach(function (p) { try { var b = MarketData.getBidAsk(p); out.push(p + " bid/ask=" + JSON.stringify(b) + " pip=" + MarketData.getPipSize(p)); } catch (e) { out.push(p + " error " + e.message); } });
     var s = ["\n" + out.join("\n")]; txt("toolsOutput", s[0]); log("Health check:\n" + s[0], "ok");
+    rec("state", "Health check — " + out[0] + (out.some(function (l) { return l.indexOf("error") >= 0; }) ? " (has errors)" : " all ok"), {output:out}, out.some(function (l) { return l.indexOf("error") >= 0; }) ? "warn" : "ok");
   }
   function exportCsv() {
     if (!state.connected) { txt("toolCsvExportStatus", "not connected"); return; }
@@ -793,7 +796,7 @@
     // backtester
     on("btStrategySelect", "change", renderBtParams);
     on("btnRunStrategyBacktest", "click", runBacktest);
-    on("btnCheckHarnessConnection", "click", function () { txt("btConnectionStatus", state.connected ? "OK — framework connected" : "not connected"); txt("btConnectionOutput", JSON.stringify(MarketData.getAccountSnapshot() || {}, null, 2)); });
+    on("btnCheckHarnessConnection", "click", function () { txt("btConnectionStatus", state.connected ? "OK — framework connected" : "not connected"); try { var snap = MarketData.getAccountSnapshot() || {}; txt("btConnectionOutput", JSON.stringify(snap, null, 2)); rec("state", "Connection test — " + (state.connected ? "connected" : "NOT connected") + " (account ok=" + !!snap.ok + ")", {connected:state.connected, account:snap}); } catch (e) { txt("btConnectionOutput", String(e.message)); rec("error", "Connection test failed: " + e.message, {}); } });
     on("btnOptimizeBacktest", "click", function () { log("Optimizer staged for a future pass — see reference doc. Running single backtest instead.", "warn"); runBacktest(); });
 
     // tools
