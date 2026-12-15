@@ -1,575 +1,313 @@
-<!doctype html>
-<html>
+<!DOCTYPE html>
+<html lang="en">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>LiquidCharts Pro: Autotrader Control Center</title>
-<link rel="stylesheet" type="text/css" href="https://pro.liquidcharts.com/css/widget-css"/>
-<script src="https://pro.liquidcharts.com/scripts/widget-js"></script>
-<style>
-  body.Widget{ margin:0; font-family:-apple-system, Segoe UI, Roboto, Arial; background:#ffffff; color:#17212f; }
-  #app{ height:100vh; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:12px; box-sizing:border-box; }
-  .tabs{ display:flex; gap:8px; margin-bottom:12px; }
-  .tab{ padding:10px 14px; border-radius:12px; border:1px solid #d6dde8; background:#f4f7fb; color:#1e2a3a; font-weight:700; cursor:pointer; }
-  .tab.active{ background:#2d6cdf; border-color:#2d6cdf; color:#fff; }
-  .page{ display:block; }
-  .page.hidden{ display:none; }
-  #pageHome{
-    background:linear-gradient(180deg,#d9ecff 0%, #c3e0ff 100%);
-    border-radius:16px;
-    padding:8px;
-  }
-  .card{ background:#ffffff; border:1px solid #d6dde8; border-radius:16px; padding:12px; margin-bottom:10px; }
-  .title{ font-size:16px; font-weight:950; margin:0 0 10px 0; }
-  .row{ display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; }
-  .field{ flex:1; min-width:160px; }
-  label{ display:block; font-size:12px; color:#5b6678; margin:0 0 6px 0; }
-  input,select,textarea{
-    width:100%; box-sizing:border-box; padding:11px 12px; font-size:15px;
-    border-radius:14px; border:1px solid #cfd7e3; background:#fff; color:#17212f; outline:none;
-  }
-  button{
-    padding:11px 12px; border-radius:14px; border:1px solid #cfd7e3;
-    background:#f4f7fb; color:#17212f; font-weight:900; cursor:pointer;
-  }
-  button.primary{ background:#2d6cdf; border-color:#2d6cdf; color:#fff; }
-  button:disabled{ opacity:.55; cursor:not-allowed; }
-  .pill{ display:inline-block; padding:7px 10px; border-radius:999px; background:#f4f7fb;
-    border:1px solid #cfd7e3; font-weight:900; font-size:12px; }
-  .ok{ background:#e8f8ef; }
-  .warn{ background:#fff4df; }
-  .bad{ background:#ffe8e8; }
-  .market-row{ margin-top:8px; }
-  #px{ display:block; min-height:34px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
-  #log, #toolsOutput, #btVerification, #btLog, #btOptimizerReport{
-    background:#f7f9fc; color:#17212f; border-radius:14px; border:1px solid #d6dde8;
-    padding:10px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
-    white-space:pre-wrap; max-height:35vh; overflow:auto;
-  }
-  table{ width:100%; border-collapse:collapse; font-size:13px; }
-  th, td{ padding:9px 8px; border-bottom:1px solid #e7ecf3; text-align:left; }
-  th{ background:#f4f7fb; position:sticky; top:0; z-index:2; }
-  .buy{ color:#169f5f; font-weight:950; }
-  .sell{ color:#c93434; font-weight:950; }
-  .small{ font-size:12px; color:#5b6678; line-height:1.35; margin-top:6px; }
-  code{ font-family:ui-monospace, Menlo, Consolas, monospace; }
-  .overview-grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; }
-  .metric{
-    background:linear-gradient(180deg,#fbfdff 0%, #f1f6ff 100%);
-    border:1px solid #d6dde8;
-    border-radius:14px;
-    padding:10px;
-  }
-  .metric .label{ font-size:11px; font-weight:800; letter-spacing:.02em; color:#5b6678; text-transform:uppercase; }
-  .metric .value{ font-size:22px; font-weight:950; color:#17212f; margin-top:4px; line-height:1.1; }
-  .value.pos{ color:#169f5f; }
-  .value.neg{ color:#c93434; }
-  .mono{ font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
-  .chart-wrap{ height:220px; border:1px solid #d6dde8; border-radius:14px; background:#fbfdff; padding:8px; }
-  #equityCanvas{ width:100%; height:100%; display:block; }
-</style>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Autotrader Control Center</title>
+  <!-- LiquidCharts Pro widget SDK — injects window.Sway ONLY when embedded in an LC Pro "Web page" widget -->
+  <link rel="stylesheet" href="https://pro.liquidcharts.com/css/widget-css" />
+  <script src="https://pro.liquidcharts.com/scripts/widget-js"></script>
+  <style>
+    :root {
+      --bg:#0b0f17; --panel:#121826; --panel2:#0f1420; --line:#1e293b;
+      --tx:#e6edf7; --mut:#8ea0bd; --acc:#4f9dff; --ok:#2fd07a; --warn:#ffb648; --err:#ff5d6c;
+    }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--tx); font:14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+    header { display:flex; align-items:center; gap:12px; padding:12px 18px; border-bottom:1px solid var(--line); background:var(--panel2); position:sticky; top:0; z-index:5; }
+    header h1 { font-size:16px; margin:0; font-weight:700; letter-spacing:.3px; }
+    .pill { margin-left:auto; font-size:12px; font-weight:700; padding:6px 12px; border-radius:999px; background:#1b2637; color:var(--mut); border:1px solid var(--line); white-space:nowrap; }
+    .pill.ok { background:rgba(47,208,122,.15); color:var(--ok); border-color:var(--ok); }
+    .pill.warn { background:rgba(255,182,72,.15); color:var(--warn); border-color:var(--warn); }
+    .pill.err { background:rgba(255,93,108,.15); color:var(--err); border-color:var(--err); }
+    .banner { padding:8px 18px; font-size:13px; font-weight:600; }
+    .banner.ok{background:rgba(47,208,122,.12);color:var(--ok)} .banner.warn{background:rgba(255,182,72,.12);color:var(--warn)} .banner.err{background:rgba(255,93,108,.12);color:var(--err)}
+    nav { display:flex; gap:4px; padding:10px 18px 0; border-bottom:1px solid var(--line); background:var(--panel2); }
+    [data-tab] { background:none; border:none; color:var(--mut); font:inherit; font-weight:600; padding:10px 16px; cursor:pointer; border-bottom:2px solid transparent; }
+    [data-tab]:hover { color:var(--tx); }
+    [data-tab].active { color:var(--acc); border-bottom-color:var(--acc); }
+    main { padding:18px; max-width:1200px; margin:0 auto; }
+    [data-page] { display:none; }
+    [data-page].active { display:block; }
+    .grid { display:grid; gap:14px; }
+    .cols2 { grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); }
+    .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+    .card h3 { margin:0 0 10px; font-size:13px; text-transform:uppercase; letter-spacing:.5px; color:var(--mut); }
+    .metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); gap:10px; }
+    .metric { background:var(--panel2); border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+    .metric .k { font-size:11px; color:var(--mut); text-transform:uppercase; letter-spacing:.4px; }
+    .metric .v { font-size:18px; font-weight:700; margin-top:4px; }
+    label.field { display:block; font-size:12px; color:var(--mut); margin:8px 0; }
+    input,select,textarea { width:100%; background:var(--panel2); border:1px solid var(--line); color:var(--tx); border-radius:8px; padding:8px 10px; font:inherit; margin-top:4px; }
+    textarea { font-family:ui-monospace,Consolas,monospace; font-size:12px; resize:vertical; min-height:140px; }
+    .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+    button { background:var(--acc); border:none; color:#04101f; font:inherit; font-weight:700; padding:9px 14px; border-radius:9px; cursor:pointer; }
+    button:hover { filter:brightness(1.08); }
+    button:disabled { opacity:.4; cursor:not-allowed; }
+    button.ghost { background:transparent; color:var(--tx); border:1px solid var(--line); }
+    button.warn { background:var(--warn); }
+    button.danger { background:var(--err); color:#fff; }
+    button.armed { background:var(--err); color:#fff; box-shadow:0 0 0 3px rgba(255,93,108,.4); }
+    .muted { color:var(--mut); font-size:12px; }
+    .mono { font-family:ui-monospace,Consolas,monospace; font-size:12px; white-space:pre-wrap; word-break:break-word; background:var(--panel2); border:1px solid var(--line); border-radius:8px; padding:10px; max-height:260px; overflow:auto; }
+    #log { max-height:180px; overflow:auto; }
+    .logline { font:12px ui-monospace,Consolas,monospace; padding:2px 0; border-bottom:1px dashed #142033; color:var(--mut); }
+    .logline.ok { color:var(--ok); } .logline.warn { color:var(--warn); } .logline.err { color:var(--err); }
+    .trade { font:12px ui-monospace,Consolas,monospace; padding:3px 0; border-bottom:1px dashed #142033; }
+    .trade.win b { color:var(--ok); } .trade.loss b { color:var(--err); }
+    table { width:100%; border-collapse:collapse; font:12px ui-monospace,Consolas,monospace; }
+    th,td { text-align:left; padding:5px 8px; border-bottom:1px solid var(--line); }
+    th { color:var(--mut); text-transform:uppercase; font-size:10px; letter-spacing:.4px; }
+    tr.win td:nth-child(5){color:var(--ok)} tr.loss td:nth-child(5){color:var(--err)}
+    canvas { width:100%; background:var(--panel2); border:1px solid var(--line); border-radius:8px; }
+    a { color:var(--acc); }
+  </style>
 </head>
-<body class="Widget">
-<div id="app">
-<div class="tabs">
-  <button id="tabHome" class="tab active" type="button">Home</button>
-  <button id="tabStrategy" class="tab" type="button">Strategy</button>
-  <button id="tabBacktester" class="tab" type="button">Backtester</button>
-  <button id="tabTools" class="tab" type="button">Tools</button>
-</div>
+<body>
+  <header>
+    <h1>⚡ Autotrader Control Center</h1>
+    <span id="statusPill" class="pill">connecting…</span>
+  </header>
+  <div id="statusBanner" class="banner warn">Connecting to LiquidCharts…</div>
 
-<div id="pageHome" class="page">
-  <div class="card">
-    <div class="title">Live Autotrader Control</div>
-    <div class="row">
-      <div class="field">
-        <label>Pairs Universe (comma separated)</label>
-        <input id="livePairs" type="text" value="EURUSD,GBPUSD,USDJPY,AUDUSD,USDCAD,EURJPY,GBPJPY,EURGBP" />
-      </div>
-      <div class="field">
-        <label>Cycle Interval (ms)</label>
-        <input id="liveCycleMs" type="number" min="1000" max="60000" step="500" value="30000" />
-      </div>
-      <div class="field">
-        <label>Max Active Pairs</label>
-        <input id="liveMaxPairs" type="number" min="1" max="12" step="1" value="4" />
-      </div>
-      <div class="field">
-        <label>Execution Mode</label>
-        <select id="liveExecMode">
-          <option value="paper" selected>Paper (Simulated)</option>
-          <option value="live">Live (Real Orders)</option>
-        </select>
-      </div>
-      <div class="field">
-        <label>Live Strategy</label>
-        <select id="liveStrategySelect"></select>
-      </div>
-    </div>
-    <div class="row" style="margin-top:10px;">
-      <button id="btnStartLive" class="primary" type="button" disabled>Start Live Autotrader</button>
-      <button id="btnStopLive" type="button" disabled>Stop Autotrader</button>
-      <button id="btnFlattenLive" type="button" disabled>Close All Positions</button>
-      <button id="btnSimulateLiveTrade" type="button" disabled>Simulate Trade Path</button>
-      <span class="pill" id="liveStatus">Disconnected</span>
-      <span class="pill mono" id="liveSessionTimer">Session 00:00:00</span>
-    </div>
-    <div class="small">Start creates a fresh live session and tracks session stats from that point. Stop halts new cycles but keeps your session stats visible.</div>
-    <div class="row" style="margin-top:10px;">
-      <div class="field">
-        <label><input id="riskEnableDailyLoss" type="checkbox" checked style="width:auto;margin-right:6px;" /> Auto-stop Max Daily Loss</label>
-        <input id="riskMaxDailyLoss" type="number" min="0" step="0.01" value="250" />
-      </div>
-      <div class="field">
-        <label><input id="riskEnableDrawdown" type="checkbox" checked style="width:auto;margin-right:6px;" /> Auto-stop Max Drawdown</label>
-        <input id="riskMaxDrawdown" type="number" min="0" step="0.01" value="180" />
-      </div>
-      <div class="field">
-        <label><input id="riskEnableConsecLoss" type="checkbox" checked style="width:auto;margin-right:6px;" /> Auto-stop Consecutive Losses</label>
-        <input id="riskMaxConsecLoss" type="number" min="1" step="1" value="4" />
-      </div>
-    </div>
-    <div class="small">Set a value and keep checkbox on to enforce that auto-stop rule. Values are interpreted in the same P/L units shown on this page.</div>
-  </div>
+  <nav>
+    <button data-tab="pageHome" class="active">Home</button>
+    <button data-tab="pageStrategy">Strategy</button>
+    <button data-tab="pageBacktester">Backtester</button>
+    <button data-tab="pageTools">Tools</button>
+    <button data-tab="pageLog">Log</button>
+  </nav>
 
-  <div class="card">
-    <div class="title">Session Performance</div>
-    <div class="overview-grid">
-      <div class="metric"><div class="label">Session P/L</div><div id="metricSessionPnl" class="value">0.00</div></div>
-      <div class="metric"><div class="label">Wins</div><div id="metricWins" class="value">0</div></div>
-      <div class="metric"><div class="label">Losses</div><div id="metricLosses" class="value">0</div></div>
-      <div class="metric"><div class="label">Win Rate</div><div id="metricWinRate" class="value">0.0%</div></div>
-      <div class="metric"><div class="label">Open Trades</div><div id="metricOpenTrades" class="value">0</div></div>
-      <div class="metric"><div class="label">Selected Pairs</div><div id="metricSelectedPairs" class="value">0</div></div>
-    </div>
-    <div id="liveOverview" class="small">Waiting for live session...</div>
-  </div>
-
-  <div class="card">
-    <div class="title">Session Equity Curve</div>
-    <div class="chart-wrap">
-      <canvas id="equityCanvas"></canvas>
-    </div>
-    <div id="equityMeta" class="small">Starts plotting after session start.</div>
-  </div>
-
-  <div class="card">
-    <div class="title">Live Signal Verification</div>
-    <div id="liveDiagStatus" class="small">Live now: waiting for first cycle.</div>
-    <div style="overflow-x:auto; margin-top:8px;">
-      <table>
-        <thead>
-          <tr><th>Pair</th><th>Last Signal</th><th>Status</th></tr>
-        </thead>
-        <tbody id="liveDiagPairStatus">
-          <tr><td colspan="3" class="small">Waiting for first cycle...</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <div style="overflow-x:auto; margin-top:10px;">
-      <table>
-        <thead>
-          <tr><th>Pair</th><th>Bid</th><th>Ask</th><th>MA Fast</th><th>MA Slow</th></tr>
-        </thead>
-        <tbody id="liveDiagMarketMini">
-          <tr><td colspan="5" class="small">Waiting for first cycle...</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </div>
-
-  <div class="card">
-    <div class="title">Session History (Persistent)</div>
-    <div class="row" style="margin-bottom:10px;">
-      <button id="btnClearSessionHistory" type="button">Clear History</button>
-    </div>
-    <div style="overflow-x:auto;">
-      <table>
-        <thead>
-          <tr><th>Start</th><th>End</th><th>Duration</th><th>P/L</th><th>Wins</th><th>Losses</th><th>Win Rate</th><th>Stop Reason</th></tr>
-        </thead>
-        <tbody id="liveSessionHistoryRows">
-          <tr><td colspan="8" class="small">No saved sessions yet.</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </div>
-
-  <div class="card">
-    <div class="title">Recent Closed Trades (Session)</div>
-    <div style="overflow-x:auto;">
-      <table>
-        <thead>
-          <tr><th>Time</th><th>Pair</th><th>Side</th><th>Reason</th><th>P/L</th></tr>
-        </thead>
-        <tbody id="liveRecentTrades">
-          <tr><td colspan="5" class="small">No closed trades in this session yet.</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </div>
-
-  <div class="card">
-    <div class="title">Quick Backtest - Last 5 MA Crossover Signals</div>
-    <div class="row">
-      <div class="field">
-        <label>Instrument</label>
-        <select id="sym">
-          <option value="NAS100" selected>NAS100</option>
-          <option value="EUR/USD">EUR/USD</option>
-          <option value="GBP/USD">GBP/USD</option>
-          <option value="USD/JPY">USD/JPY</option>
-        </select>
-      </div>
-      <div class="field">
-        <label>Timeframe</label>
-        <select id="tfSec">
-          <option value="60">M1</option>
-          <option value="300">M5</option>
-          <option value="900" selected>M15</option>
-          <option value="1800">M30</option>
-          <option value="3600">H1</option>
-        </select>
-      </div>
-      <div class="field">
-        <label>Lookback candles (pull)</label>
-        <input id="lookback" type="number" min="200" max="5000" value="900" />
-      </div>
-      <div class="field">
-        <label>Fast SMA</label>
-        <input id="fastLen" type="number" min="2" max="300" value="9" />
-      </div>
-      <div class="field">
-        <label>Slow SMA</label>
-        <input id="slowLen" type="number" min="3" max="500" value="21" />
-      </div>
-    </div>
-    <div class="row" style="margin-top:10px;">
-      <button id="btnRun" class="primary" disabled>Run (Last 5 Signals)</button>
-      <button id="btnDumpCandle" disabled>Dump Sample Candle</button>
-      <button id="btnClearLog" disabled>Clear Log</button>
-      <span class="pill" id="status">Loading...</span>
-    </div>
-    <div class="market-row">
-      <span class="pill" id="px">bid/ask: ...</span>
-    </div>
-    <div class="small">
-      Uses historical candles from <code>Framework.pRequestCandles</code> or <code>Framework.RequestCandles</code>.<br>
-      Uses <b>closed candles only</b> (skips the forming bar at index 0). Signals are detected on closed candles.
-    </div>
-  </div>
-
-  <div class="card">
-    <div class="title">Results</div>
-    <div id="results" class="small">Run the backtest to see the last 5 crossover signals.</div>
-  </div>
-
-  <div class="card">
-    <div class="title">Log</div>
-    <div id="log"></div>
-  </div>
-</div>
-
-<div id="pageStrategy" class="page hidden">
-  <div class="card">
-    <div class="title">Strategy</div>
-    <div class="row">
-      <div class="field">
-        <label>Select strategy</label>
-        <select id="strategySelect"></select>
-      </div>
-    </div>
-    <div class="row" style="margin-top:10px;">
-      <div id="strategyQuickControls" class="field" style="min-width:280px;">
-        <label>Quick SMA Settings (safe presets)</label>
-        <div class="row">
-          <div class="field">
-            <label>Timeframe</label>
-            <select id="smaTfPreset">
-              <option value="60">1m</option>
-              <option value="300">5m</option>
-              <option value="900" selected>15m</option>
-              <option value="1800">30m</option>
-              <option value="3600">1h</option>
-            </select>
-          </div>
-          <div class="field">
-            <label>Fast SMA</label>
-            <select id="smaFastPreset">
-              <option value="5">5</option>
-              <option value="8">8</option>
-              <option value="9" selected>9</option>
-              <option value="13">13</option>
-              <option value="21">21</option>
-            </select>
-          </div>
-          <div class="field">
-            <label>Slow SMA</label>
-            <select id="smaSlowPreset">
-              <option value="21" selected>21</option>
-              <option value="34">34</option>
-              <option value="50">50</option>
-              <option value="89">89</option>
-              <option value="200">200</option>
-            </select>
-          </div>
-          <div class="field">
-            <label>TP (ticks)</label>
-            <select id="smaTpPreset">
-              <option value="0" selected>Off</option>
-              <option value="20">20</option>
-              <option value="30">30</option>
-              <option value="40">40</option>
-              <option value="55">55</option>
-            </select>
-          </div>
-          <div class="field">
-            <label>SL (ticks)</label>
-            <select id="smaSlPreset">
-              <option value="0" selected>Off</option>
-              <option value="20">20</option>
-              <option value="30">30</option>
-              <option value="40">40</option>
-              <option value="55">55</option>
-            </select>
+  <main>
+    <!-- ============================== HOME ============================== -->
+    <section id="pageHome" data-page class="active">
+      <div class="grid cols2">
+        <div class="card">
+          <h3>Account</h3>
+          <div class="metrics">
+            <div class="metric"><div class="k">Balance</div><div class="v" id="accountBalance">—</div></div>
+            <div class="metric"><div class="k">Equity</div><div class="v" id="accountEquity">—</div></div>
+            <div class="metric"><div class="k">F/L</div><div class="v" id="accountPnl">—</div></div>
           </div>
         </div>
-        <div class="small">Selecting presets updates the JSON override below automatically for SMA Crossover.</div>
-      </div>
-    </div>
-    <div class="row" style="margin-top:10px;">
-      <div class="field" style="min-width:280px;">
-        <label>Live strategy params override (JSON)</label>
-        <textarea id="strategyLiveParams" rows="4">{}</textarea>
-      </div>
-    </div>
-    <div class="row" style="margin-top:10px;">
-      <button id="btnSaveStrategyLiveParams" type="button">Save Live Params Override</button>
-      <button id="btnResetStrategyLiveParams" type="button">Reset To Strategy Defaults</button>
-      <button id="btnTestStrategyConnection" type="button">Test Strategy Connection</button>
-      <span class="pill" id="strategyParamsStatus">Ready</span>
-      <span class="pill" id="strategyConnectionStatus">Not Tested</span>
-    </div>
-    <div id="strategyInfo" class="small">No strategy selected.</div>
-    <pre id="strategyConnectionOutput">Strategy connection diagnostics will appear here.</pre>
-  </div>
-</div>
-
-<div id="pageBacktester" class="page hidden">
-  <div class="card">
-    <div class="title">Strategy Backtester</div>
-    <div class="row">
-      <div class="field">
-        <label>Strategy</label>
-        <select id="btStrategySelect"></select>
-      </div>
-      <div class="field">
-        <label>Instrument</label>
-        <select id="btSym">
-          <option value="NAS100" selected>NAS100</option>
-          <option value="EUR/USD">EUR/USD</option>
-          <option value="GBP/USD">GBP/USD</option>
-          <option value="USD/JPY">USD/JPY</option>
-        </select>
-      </div>
-      <div class="field">
-        <label>Timeframe</label>
-        <select id="btTfSec">
-          <option value="60">M1</option>
-          <option value="300">M5</option>
-          <option value="900" selected>M15</option>
-          <option value="1800">M30</option>
-          <option value="3600">H1</option>
-        </select>
-      </div>
-      <div class="field">
-        <label>Backtest range</label>
-        <select id="btRangePreset">
-          <option value="day">Last Day</option>
-          <option value="week" selected>Last Week</option>
-          <option value="month">Last Month</option>
-        </select>
-      </div>
-      <div class="field">
-        <label>Signals to keep</label>
-        <input id="btKeepN" type="number" min="1" max="300" value="25" />
-      </div>
-      <div class="field">
-        <label>Lookback Override (optional)</label>
-        <input id="btLookbackOverride" type="number" min="200" max="50000" step="100" placeholder="Use strategy default" />
-      </div>
-    </div>
-    <div class="row" style="margin-top:10px;">
-      <button id="btnRunStrategyBacktest" class="primary" type="button" disabled>Run Strategy Backtest</button>
-      <button id="btnTestBacktestConnection" type="button" disabled>Test Backtest Connection</button>
-      <button id="btnOptimizeBacktest" type="button" disabled>Optimize To Target Win Rate</button>
-      <span class="pill" id="btStatus">Waiting...</span>
-      <span class="pill" id="btConnectionStatus">Not Tested</span>
-      <label style="display:flex;align-items:center;gap:6px;margin:0;">
-        <input id="btShowVerification" type="checkbox" checked style="width:auto;" />
-        Show verification diagnostics
-      </label>
-    </div>
-    <div class="row" style="margin-top:10px;">
-      <div class="field">
-        <label>Target Win Rate (%)</label>
-        <input id="btTargetWinRate" type="number" min="1" max="99" step="0.1" value="60" />
-      </div>
-      <div class="field">
-        <label>Max Candidates</label>
-        <input id="btMaxCandidates" type="number" min="10" max="300" step="1" value="120" />
-      </div>
-      <div class="field">
-        <label>Execution Mode (Main/Burst)</label>
-        <select id="btExecMode">
-          <option value="both" selected>Both</option>
-          <option value="main_only">Main Only</option>
-          <option value="burst_only">Burst Only</option>
-        </select>
-      </div>
-    </div>
-    <div id="btInfo" class="small">Choose a strategy and run.</div>
-    <pre id="btConnectionOutput">Backtester connection diagnostics will appear here.</pre>
-  </div>
-
-  <div class="card">
-    <div class="title">Optimizer Report</div>
-    <pre id="btOptimizerReport">Run optimizer to get suggested parameter changes and why they were selected.</pre>
-  </div>
-
-  <div class="card">
-    <div class="title">Backtester Summary</div>
-    <div id="btSummary" class="small">Run backtest to see performance summary.</div>
-  </div>
-
-  <div class="card">
-    <div class="title">Backtester Results</div>
-    <div id="btResults" class="small">Run the strategy to see signals.</div>
-  </div>
-
-  <div class="card">
-    <div class="title">Verification</div>
-    <pre id="btVerification">Verification diagnostics will appear here.</pre>
-  </div>
-
-  <div class="card">
-    <div class="title">Backtester Log</div>
-    <div id="btLog"></div>
-  </div>
-</div>
-
-<div id="pageTools" class="page hidden">
-  <div class="card">
-    <div class="title">Strategy Action Test Harness</div>
-    <div class="small">Buttons are generated from the trading action registry so you can test the same action names strategy execution uses.</div>
-    <div id="toolActionStatus" class="small" style="margin-top:6px;">Loading action registry...</div>
-    <div class="row" style="margin-top:10px;">
-      <div class="field">
-        <label>Pair Selection</label>
-        <select id="toolActionInstrument">
-          <option value="NAS100" selected>NAS100</option>
-          <option value="EUR/USD">EUR/USD</option>
-          <option value="GBP/USD">GBP/USD</option>
-          <option value="USD/JPY">USD/JPY</option>
-        </select>
-      </div>
-      <div class="field">
-        <label>Lots (Default)</label>
-        <input id="toolActionLots" type="number" value="0.01" step="0.01" min="0.01" />
-      </div>
-    </div>
-    <div class="row" style="margin-top:10px;">
-      <button id="btnRefreshActionButtons" type="button">Refresh Action Buttons</button>
-      <button id="btnCheckHarnessConnection" type="button">Check Connection</button>
-      <button id="btnCopyToolsOutput" type="button">Copy Output</button>
-    </div>
-    <div style="border-top:1px solid #d6dde8; margin-top:12px; padding-top:12px;">
-      <div class="title" style="font-size:14px; margin-bottom:8px;">GitHub Token (for CSV repo save)</div>
-      <div class="small" style="margin-bottom:8px;">Token is stored only in your browser session, never in files. Clears when you close the tab.</div>
-      <div class="row" style="margin-bottom:8px;">
-        <div class="field" style="min-width:280px;">
-          <label>Paste your GitHub token (repo contents write)</label>
-          <input id="toolGithubToken" type="password" placeholder="ghp_..." style="font-family:ui-monospace;" />
-        </div>
-        <div style="display:flex; align-items:flex-end; gap:8px;">
-          <button id="btnSetGithubToken" type="button" class="primary">Save Token to Session</button>
-          <button id="btnClearGithubToken" type="button">Clear Token</button>
+        <div class="card">
+          <h3>Live Engine</h3>
+          <div class="row" style="margin-bottom:8px">
+            <span id="liveStatus" class="muted" style="font-weight:700">STOPPED</span>
+            <span class="muted">mode:</span>
+            <select id="liveExecMode" style="width:auto"><option value="paper" selected>Paper (default)</option><option value="live">LIVE</option></select>
+          </div>
+          <div class="muted" id="liveOverview" style="font-weight:600;margin-bottom:4px">—</div>
+          <label class="field">Strategy<select id="liveStrategySelect"></select></label>
+          <div class="row">
+            <div style="flex:1"><label class="field">Timeframe (s)<input id="liveTfSec" type="number" value="60"/></label></div>
+            <div style="flex:1"><label class="field">Lookback<input id="liveLookback" type="number" value="300"/></label></div>
+          </div>
+          <label class="field">Pairs (comma separated)<input id="livePairs" type="text" value="NAS100"/></label>
+          <div class="row">
+            <div style="flex:1"><label class="field">TP ticks<input id="liveTpTicks" type="number" value="40"/></label></div>
+            <div style="flex:1"><label class="field">SL ticks<input id="liveSlTicks" type="number" value="25"/></label></div>
+          </div>
+          <label class="field">Cycle (ms)<input id="liveCycleMs" type="number" value="5000"/></label>
+          <div class="row" style="margin-top:10px">
+            <button id="btnStartLive">▶ Start</button>
+            <button id="btnStopLive" class="ghost">■ Stop</button>
+            <button id="btnFlattenLive" class="danger">Flatten</button>
+            <button id="btnSimulateLiveTrade" class="warn" title="Double-click to arm (LIVE), click to simulate">Simulate</button>
+          </div>
+          <p class="muted" style="margin:10px 0 0">Paper = dry-run, never sends orders. Switch to LIVE, then <b>double-click an action</b> to arm it for 10 s before it fires for real.</p>
         </div>
       </div>
-      <div id="toolGithubTokenStatus" class="small" style="color:#5b6678;">No token set yet.</div>
-    </div>
-    <div class="row" style="margin-top:10px;">
-      <div class="field">
-        <label>CSV Instrument</label>
-        <select id="toolCsvInstrument">
-          <option value="NAS100" selected>NAS100</option>
-          <option value="EUR/USD">EUR/USD</option>
-          <option value="GBP/USD">GBP/USD</option>
-          <option value="USD/JPY">USD/JPY</option>
-        </select>
+
+      <div class="card" style="margin-top:14px">
+        <h3>Session Performance</h3>
+        <div class="metrics">
+          <div class="metric"><div class="k">Win rate</div><div class="v" id="metricWinRate">—</div></div>
+          <div class="metric"><div class="k">Wins</div><div class="v" id="metricWins">0</div></div>
+          <div class="metric"><div class="k">Losses</div><div class="v" id="metricLosses">0</div></div>
+          <div class="metric"><div class="k">Open trades</div><div class="v" id="metricOpenTrades">0</div></div>
+          <div class="metric"><div class="k">Session PnL</div><div class="v" id="metricSessionPnl">0 pts</div></div>
+          <div class="metric"><div class="k">Pairs</div><div class="v" id="metricSelectedPairs" style="font-size:13px">—</div></div>
+        </div>
+        <div class="row" style="margin-top:12px; align-items:flex-start">
+          <div style="flex:2"><div id="equityCanvas" width="620" height="120"></div><div class="muted" id="equityMeta">session equity</div></div>
+          <div style="flex:1"><h3 style="margin:0 0 8px;font-size:12px;color:var(--mut);text-transform:uppercase">Recent trades <button id="btnClearSessionHistory" class="ghost" style="padding:2px 8px;font-size:11px">clear</button></h3><div id="liveRecentTrades" style="max-height:130px;overflow:auto"><div class="muted">no trades yet</div></div></div>
+          <div style="flex:1"><h3 style="margin:0 0 8px;font-size:12px;color:var(--mut);text-transform:uppercase">Session history (saved)</h3><div id="liveSessionHistoryRows" style="max-height:130px;overflow:auto"><div class="muted">none saved</div></div></div>
+        </div>
       </div>
-      <div class="field">
-        <label>CSV Timeframe (sec)</label>
-        <input id="toolCsvTimeframeSec" type="number" value="60" min="10" step="10" />
+
+      <div class="card" style="margin-top:14px">
+        <h3>Diagnostics</h3>
+        <div class="muted mono" id="liveDiagMarketMini">—</div>
+        <div class="muted" style="margin-top:6px"><span id="liveDiagPairStatus">idle</span> · <span id="liveDiagStatus">engine stopped</span></div>
       </div>
-      <div class="field">
-        <label>From Date</label>
-        <input id="toolCsvFromDate" type="date" />
+      <div class="card" style="margin-top:14px">
+        <h3>Session Log</h3>
+        <div class="metrics">
+          <div class="metric"><div class="k">Trades</div><div class="v" id="slTrades">0</div></div>
+          <div class="metric"><div class="k">Signals</div><div class="v" id="slSignals">0</div></div>
+          <div class="metric"><div class="k">Actions</div><div class="v" id="slActions">0</div></div>
+          <div class="metric"><div class="k">Errors</div><div class="v" id="slErrors">0</div></div>
+          <div class="metric"><div class="k">Net PnL</div><div class="v" id="slPnl">0</div></div>
+        </div>
+        <div id="slRecent" style="height:120px;overflow:auto;background:var(--bg);padding:8px;border-radius:6px;font-size:11px;margin-top:8px;"></div>
+        <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;">
+          <button id="btnViewFullLog" class="ghost">View full log →</button>
+          <button id="btnExportSessionCsv" class="ghost">Export CSV</button>
+          <button id="btnExportSessionJson" class="ghost">Export JSON</button>
+        </div>
       </div>
-      <div class="field">
-        <label>To Date (optional)</label>
-        <input id="toolCsvToDate" type="date" />
+    </section>
+
+    <!-- ============================ STRATEGY =========================== -->
+    <section id="pageStrategy" data-page>
+      <div class="grid cols2">
+        <div class="card">
+          <h3>Strategy</h3>
+          <label class="field">Strategy<select id="strategySelect"></select></label>
+          <p class="muted" id="strategyInfo">—</p>
+          <label class="field">Live params (JSON — applied on Start / saved here)<textarea id="strategyLiveParams" spellcheck="false"></textarea></label>
+          <div class="row" id="strategyQuickControls">
+            <button id="btnSaveStrategyLiveParams">Save</button>
+            <button id="btnResetStrategyLiveParams" class="ghost">Reset defaults</button>
+            <button id="btnTestStrategyConnection" class="ghost">Test connection</button>
+          </div>
+          <div class="muted" style="margin-top:8px" id="strategyParamsStatus"></div>
+        </div>
+        <div class="card">
+          <h3>Connection Test</h3>
+          <div class="muted">Status: <b id="strategyConnectionStatus">idle</b></div>
+          <pre class="mono" id="strategyConnectionOutput" style="margin-top:8px">—</pre>
+        </div>
       </div>
-    </div>
-    <div class="row" style="margin-top:10px;">
-      <button id="btnExportCsvFromDate" type="button">Export CSV From Date</button>
-    </div>
-    <div id="toolCsvExportStatus" class="small" style="margin-top:8px;">No CSV prepared yet.</div>
-    <div class="row" style="margin-top:8px;">
-      <a id="toolCsvDownloadLink" href="#" download style="display:none;">Download Prepared CSV</a>
-      <button id="btnCopyCsvText" type="button" style="display:none;">Copy CSV Text</button>
-      <button id="btnSaveCsvToRepo" type="button" style="display:none;">Save CSV To Repo</button>
-    </div>
-    <div class="row" style="margin-top:8px;">
-      <div class="field" style="width:100%;">
-        <label>CSV Preview / Manual Copy Fallback</label>
-        <textarea id="toolCsvPreview" rows="10" placeholder="Prepared CSV will appear here if download is blocked." style="display:none;width:100%;"></textarea>
+    </section>
+
+    <!-- =========================== BACKTESTER ========================== -->
+    <section id="pageBacktester" data-page>
+      <div class="card">
+        <h3>Backtest</h3>
+        <div class="row" style="align-items:flex-end">
+          <div style="flex:2"><label class="field">Strategy<select id="btStrategySelect"></select></label></div>
+          <div style="flex:1"><label class="field">Symbol<input id="btSym" value="NAS100"/></label></div>
+          <div style="width:120px"><label class="field">TF (s)<input id="btTfSec" type="number" value="60"/></label></div>
+          <div style="width:120px"><label class="field">Lookback<input id="btLookbackOverride" type="number" value="900"/></label></div>
+          <div style="width:130px"><label class="field">Range<select id="btRangePreset"><option>day</option><option selected>week</option><option>month</option></select></label></div>
+          <div style="width:90px"><label class="field">Keep N<input id="btKeepN" type="number" value="25"/></label></div>
+        </div>
+        <div class="row" id="btParamFields"></div>
+        <div class="row" style="margin-top:10px">
+          <button id="btnRunStrategyBacktest">▶ Run backtest</button>
+          <button id="btnOptimizeBacktest" class="ghost">Optimize</button>
+          <button id="btnCheckHarnessConnection" class="ghost">Check connection</button>
+          <span class="muted" id="btConnectionStatus"></span>
+        </div>
+        <div class="muted" style="margin-top:8px" id="btStatus">ready</div>
+        <pre class="mono" id="btConnectionOutput" style="margin-top:8px;min-height:24px">—</pre>
       </div>
-    </div>
-    <div id="toolActionButtons" class="row" style="margin-top:10px;"></div>
-    <div class="row" style="margin-top:10px;">
-      <div class="field" style="min-width:280px;">
-        <label>Optional Payload Override (JSON merged on top)</label>
-        <textarea id="toolActionPayload" rows="4">{}</textarea>
+      <div class="grid cols2" style="margin-top:14px">
+        <div class="card"><h3>Summary</h3><p id="btSummary" class="muted">—</p><pre class="mono" id="btLog">—</pre></div>
+        <div class="card"><h3>Verification <label style="float:right;text-transform:none;font-weight:400"><input type="checkbox" id="btShowVerification" checked style="width:auto"/> show</label></h3><pre class="mono" id="btVerification">—</pre></div>
       </div>
-    </div>
-    <pre id="toolsOutput">Tools output...</pre>
-  </div>
-</div>
-</div>
-<script src="./src/core/framework.js?v=20260318-25"></script>
-<script src="./src/core/market-data.js?v=20260318-25"></script>
-<script src="./src/core/trading-actions.js?v=20260318-25"></script>
-<script src="./src/backtest/sma-crossover.js?v=20260318-25"></script>
-<script src="./src/strategy/actions.js?v=20260318-25"></script>
-<script src="./src/debug/logger.js?v=20260318-25"></script>
-<script src="./src/csvrg/config.js?v=20260319-31"></script>
-<script src="./src/csvrg/state.js?v=20260319-27"></script>
-<script src="./src/csvrg/indicators.js?v=20260319-26"></script>
-<script src="./src/csvrg/market-data-module.js?v=20260318-25"></script>
-<script src="./src/csvrg/session-manager.js?v=20260318-25"></script>
-<script src="./src/csvrg/logger-analytics.js?v=20260318-25"></script>
-<script src="./src/csvrg/currency-strength.js?v=20260318-25"></script>
-<script src="./src/csvrg/pair-selection.js?v=20260318-25"></script>
-<script src="./src/csvrg/regime-filter.js?v=20260318-25"></script>
-<script src="./src/csvrg/volatility-reversion.js?v=20260318-25"></script>
-<script src="./src/csvrg/grid-execution.js?v=20260318-25"></script>
-<script src="./src/csvrg/trade-manager.js?v=20260318-25"></script>
-<script src="./src/csvrg/risk-management.js?v=20260318-25"></script>
-<script src="./src/csvrg/scoring.js?v=20260318-25"></script>
-<script src="./src/csvrg/counter-scalp.js?v=20260318-25"></script>
-<script src="./src/csvrg/strength-mtf-strategy.js?v=20260319-31"></script>
-<script src="./src/csvrg/engine.js?v=20260319-26"></script>
-<script src="./src/app/main.js?v=20260318-22"></script>
+      <div class="card" style="margin-top:14px"><h3>Trades</h3><div id="btResults"></div></div>
+    </section>
+
+    <!-- ============================== TOOLS ============================= -->
+    <section id="pageTools" data-page>
+      <div class="grid cols2">
+        <div class="card">
+          <h3>Manual Orders</h3>
+          <div class="row">
+            <div style="flex:1"><label class="field">Instrument<input id="toolActionInstrument" value="NAS100"/></label></div>
+            <div style="width:100px"><label class="field">Lots<input id="toolActionLots" type="number" step="0.01" value="0.01"/></label></div>
+          </div>
+          <div class="row">
+            <div style="flex:1"><label class="field">Side<select id="toolSide"><option>BUY</option><option>SELL</option></select></label></div>
+            <div style="width:110px"><label class="field">Tick size<input id="toolTickSize" type="number" step="any" value="0"/></label></div>
+            <div style="width:110px"><label class="field">TP ticks<input id="toolTpTicks" type="number" value="40"/></label></div>
+            <div style="width:110px"><label class="field">SL ticks<input id="toolSlTicks" type="number" value="25"/></label></div>
+          </div>
+          <label class="field">Order id (for close-by-id)<input id="toolOrderId" placeholder="123456"/></label>
+          <div class="row" id="toolActionButtons">
+            <button id="btnTestBuyTpSl">Test Buy (TP/SL)</button>
+            <button id="btnTestSellTpSl" class="warn">Test Sell (TP/SL)</button>
+            <button id="btnTestCalc" class="ghost">Calc TP/SL</button>
+            <button id="btnCloseOrderById" class="danger">Close order</button>
+            <button id="btnCloseAllPositions" class="danger">Close all</button>
+            <button id="btnRefreshOrders" class="ghost">Refresh orders</button>
+            <button id="btnHealthCheck" class="ghost">Health check</button>
+          </div>
+          <div class="muted" style="margin-top:8px" id="toolActionStatus">—</div>
+        </div>
+        <div class="card">
+          <h3>CSV Export</h3>
+          <div class="row">
+            <div style="flex:1"><label class="field">Instrument<input id="toolCsvInstrument" value="NAS100"/></label></div>
+            <div style="width:120px"><label class="field">TF (s)<input id="toolCsvTimeframeSec" type="number" value="300"/></label></div>
+            <div style="width:150px"><label class="field">From date<input id="toolCsvFromDate" type="date"/></label></div>
+          </div>
+          <button id="btnExportCsvFromDate">Export candles → CSV</button>
+          <div class="muted" style="margin-top:8px" id="toolCsvExportStatus">—</div>
+          <a id="toolCsvDownloadLink" download>—</a>
+        </div>
+      </div>
+      <div class="card" style="margin-top:14px">
+        <h3>Output <button id="btnCopyToolsOutput" class="ghost" style="float:right;padding:3px 10px;font-size:11px">copy</button></h3>
+        <pre class="mono" id="toolsOutput">—</pre>
+      </div>
+      <div class="card" style="margin-top:14px">
+        <h3>Log <button id="btnClearLog" class="ghost" style="float:right;padding:3px 10px;font-size:11px">clear</button></h3>
+        <div id="log"></div>
+      </div>
+    </section>
+
+    <!-- ============================ SESSION LOG ============================ -->
+    <section id="pageLog" data-page>
+      <div class="card">
+        <h3>Session Log <span id="logCount" class="muted" style="font-weight:normal;font-size:12px;"></span></h3>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+          <select id="logFilterCat" style="max-width:180px">
+            <option value="all">All events</option>
+            <option value="trade">Trades (open/close)</option>
+            <option value="signal">Signals</option>
+            <option value="action">Actions</option>
+            <option value="state">State (start/stop/mode)</option>
+            <option value="conn">Connection</option>
+            <option value="error">Errors</option>
+          </select>
+          <input id="logSearch" placeholder="Search messages or details…" style="flex:1;min-width:160px">
+          <label class="muted" style="font-size:12px;display:flex;align-items:center;gap:5px;"><input type="checkbox" id="logShowTicks" checked> show signals</label>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+          <button id="btnExportSessionCsv2" class="ghost">Export CSV</button>
+          <button id="btnExportSessionJson2" class="ghost">Export JSON</button>
+          <button id="btnCopySessionLog" class="ghost">Copy all</button>
+          <button id="btnClearSessionLog" class="danger">Clear log</button>
+        </div>
+        <div style="max-height:52vh;overflow:auto;">
+          <table id="logTable">
+            <thead><tr><th>Time</th><th>Type</th><th>Message</th><th>Detail</th></tr></thead>
+            <tbody id="logBody"></tbody>
+          </table>
+        </div>
+        <div id="logFoot" class="muted" style="font-size:11px;margin-top:8px;"></div>
+      </div>
+      <div class="card" style="margin-top:14px">
+        <h3>Trade totals</h3>
+        <div class="metrics">
+          <div class="metric"><div class="k">Trades</div><div class="v" id="logTotalTrades">0</div></div>
+          <div class="metric"><div class="k">Wins</div><div class="v" id="logWins">0</div></div>
+          <div class="metric"><div class="k">Losses</div><div class="v" id="logLosses">0</div></div>
+          <div class="metric"><div class="k">Net PnL (pts)</div><div class="v" id="logNetPnl">0</div></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Core modules (reused as-is) then the fresh app script -->
+  <script src="src/core/framework.js"></script>
+  <script src="src/core/market-data.js"></script>
+  <script src="src/core/trading-actions.js"></script>
+  <script src="src/backtest/sma-crossover.js"></script>
+  <script src="src/app/control-center.js"></script>
 </body>
 </html>
