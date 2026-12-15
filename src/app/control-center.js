@@ -102,8 +102,7 @@
       return;
     }
     try {
-      window.LCPro.Core.ensureFramework();
-      state.framework = window.LCPro.Core.getFramework();
+      state.framework = window.LCPro.Core.ensureFramework();
       if (state.framework) {
         state.framework.OnLoad = function () { onLoaded(); };
       }
