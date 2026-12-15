@@ -74,6 +74,17 @@ engine.state.analytics.events.slice(-20);
 - BUY TP/SL base uses ASK; SELL TP/SL base uses BID.
 - Modify TP/SL with `tradingAction=101` (`Liquid.OrderTypes.CHANGE`) using `orderId + tp + sl`.
 
+## Embedded diagnostics bridge (v1.3)
+
+When embedded in the LC Pro widget (cross-origin iframe), the control center
+speaks `postMessage` with its **top** window (no-op when standalone). The host
+page can send `{lcproCC:true, cmd:"ping"|"status"|"selftest", nonce}` to
+`iframe.contentWindow`; the widget replies with `{lcproCC:true, kind:"pong"|"status"|"hello"|"selftest-step"|"selftest", ...}`.
+- `status` — version, standalone/connected/execMode, account snapshot, NAS100 bid/ask + pip, last events.
+- `selftest` — read-only: fetches 300 real 5-minute NAS100 candles and runs the momentum scalper backtest on them (reports trades/win rate/PnL). **Never places or closes orders.**
+The widget announces `hello` on boot and a `status` heartbeat every 15 s.
+Script tags carry `?v=<build>` so a widget reload always fetches fresh JS.
+
 ## Debug quickstart
 
 - `LCPro.Debug.healthCheck()`

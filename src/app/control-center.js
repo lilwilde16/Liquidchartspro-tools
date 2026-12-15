@@ -766,6 +766,68 @@
     return new Date(Number(t) > 1e12 ? Number(t) : Number(t) * 1000).toISOString();
   }
 
+  /* ------------------ parent bridge (embedded read-only diagnostics) ------------------ */
+  /* The LC Pro widget embeds this app in a cross-origin iframe, so the host page can't read
+     this document. This bridge uses postMessage so the host (or our test harness) can read
+     status and run READ-ONLY checks: account snapshot, bid/ask, real candles, a backtest.
+     It never places, modifies or closes any order. Standalone it is a no-op. */
+  var BRIDGE_VERSION = "v1.3";
+  function bridgeTop() {
+    try { return (window.top && window.top !== window) ? window.top : null; } catch (e) { return null; }
+  }
+  function bridgeSend(kind, data) {
+    var top = bridgeTop(); if (!top) return;
+    try { top.postMessage({ lcproCC: true, kind: kind, t: Date.now(), data: data == null ? null : data }, "*"); } catch (e) {}
+  }
+  function bridgeStatus() {
+    var acct = null;
+    try { acct = MarketData.getAccountSnapshot(); } catch (e) { acct = { error: String((e && e.message) || e) }; }
+    var mkt = null;
+    try { mkt = { instrument: "NAS100", bidAsk: MarketData.getBidAsk("NAS100"), pip: MarketData.getPipSize("NAS100") }; }
+    catch (e) { mkt = { error: String((e && e.message) || e) }; }
+    return {
+      version: BRIDGE_VERSION, href: location.href, hasSway: typeof window.Sway,
+      standalone: state.standalone, connected: state.connected, execMode: state.execMode,
+      framework: !!state.framework, account: acct, market: mkt,
+      lastEvents: state.events.slice(-8).map(function (e) { return { t: e.t, cat: e.cat, msg: e.msg }; })
+    };
+  }
+  function bridgeSelfTest() {
+    bridgeSend("selftest-step", { step: "status", status: bridgeStatus() });
+    var sym = "NAS100";
+    return MarketData.requestCandles(sym, 300, 300).then(function (msg) {
+      var candles = (msg && msg.candles) ? MarketData.candlesToChron(msg.candles) : [];
+      bridgeSend("selftest-step", { step: "candles", ok: candles.length > 0, count: candles.length,
+        first: candles.length ? candleTimeIso(candles[0]) : null,
+        last: candles.length ? candleTimeIso(candles[candles.length - 1]) : null });
+      var k = "nas100_momentum_scalper"; var s = STRATEGIES[k];
+      var input = { instrumentId: sym, timeframeSec: 300, lookback: 300, keepN: 25 };
+      s.params.forEach(function (p) { input[p[0]] = p[1]; });
+      return Backtest[s.builder](input).then(function (res) {
+        if (!res || !res.ok) { bridgeSend("selftest", { ok: false, stage: "backtest", res: res }); return null; }
+        var sim = simulateTrades(res.allSignals || [], res.candlesChron || []);
+        var out = { ok: true, strategy: k, tf: 300, lookback: 300, candles: (res.candlesChron || []).length,
+          signals: (res.allSignals || []).length, trades: sim.trades.length, winRate: sim.winRate,
+          totalPnl: sim.totalPnl, maxDrawdown: sim.maxDrawdown, verification: res.verification || null };
+        rec("state", "Embedded self-test: " + out.trades + " trades, win " + out.winRate + "%, PnL " + fmt(out.totalPnl, 2) + " pts on " + out.candles + " real candles", out, "ok");
+        bridgeSend("selftest", out);
+        return out;
+      });
+    }).catch(function (e) {
+      bridgeSend("selftest", { ok: false, error: String((e && e.message) || e) });
+    });
+  }
+  window.addEventListener("message", function (ev) {
+    var m = ev.data;
+    if (!m || m.lcproCC !== true || !m.cmd) return;
+    if (bridgeTop() === null) return; /* standalone — ignore */
+    if (m.cmd === "ping") bridgeSend("pong", { version: BRIDGE_VERSION });
+    else if (m.cmd === "status") bridgeSend("status", bridgeStatus());
+    else if (m.cmd === "selftest") {
+      try { bridgeSelfTest(); } catch (e) { bridgeSend("selftest", { ok: false, error: String((e && e.message) || e) }); }
+    }
+  });
+
   /* ------------------------------- wiring -------------------------------- */
   function wire() {
     wireTabs();
@@ -840,6 +902,10 @@
     initFramework();
     wire();
     renderSessionLog();
+    if (bridgeTop()) {
+      bridgeSend("hello", bridgeStatus());
+      setInterval(function () { bridgeSend("status", bridgeStatus()); }, 15000);
+    }
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();
