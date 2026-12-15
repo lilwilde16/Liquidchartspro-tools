@@ -74,12 +74,15 @@ engine.state.analytics.events.slice(-20);
 - BUY TP/SL base uses ASK; SELL TP/SL base uses BID.
 - Modify TP/SL with `tradingAction=101` (`Liquid.OrderTypes.CHANGE`) using `orderId + tp + sl`.
 
-## Embedded diagnostics bridge (v1.3)
+## Embedded diagnostics bridge (v1.3.1)
 
 When embedded in the LC Pro widget (cross-origin iframe), the control center
 speaks `postMessage` with its **top** window (no-op when standalone). The host
-page can send `{lcproCC:true, cmd:"ping"|"status"|"selftest", nonce}` to
-`iframe.contentWindow`; the widget replies with `{lcproCC:true, kind:"pong"|"status"|"hello"|"selftest-step"|"selftest", ...}`.
+page can send `{lcproCC:true, cmd:"ping"|"status"|"diag"|"selftest", nonce}` to
+`iframe.contentWindow`; the widget replies with `{lcproCC:true, kind:"pong"|"status"|"diag"|"hello"|"selftest-step"|"selftest", ...}`.
+- `diag` — read-only handshake probe: reports readyState/InlineWidget/opener inside the
+  embedded document, checks the `Sway.Framework` instance state (`sentHello`, `inboundPort`),
+  builds an `FXB.Message` hello and re-sends it once so the host side can observe whether the SDK hello arrives.
 - `status` — version, standalone/connected/execMode, account snapshot, NAS100 bid/ask + pip, last events.
 - `selftest` — read-only: fetches 300 real 5-minute NAS100 candles and runs the momentum scalper backtest on them (reports trades/win rate/PnL). **Never places or closes orders.**
 The widget announces `hello` on boot and a `status` heartbeat every 15 s.

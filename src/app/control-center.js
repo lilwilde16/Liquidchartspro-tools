@@ -771,7 +771,7 @@
      this document. This bridge uses postMessage so the host (or our test harness) can read
      status and run READ-ONLY checks: account snapshot, bid/ask, real candles, a backtest.
      It never places, modifies or closes any order. Standalone it is a no-op. */
-  var BRIDGE_VERSION = "v1.3";
+  var BRIDGE_VERSION = "v1.3.1";
   function bridgeTop() {
     try { return (window.top && window.top !== window) ? window.top : null; } catch (e) { return null; }
   }
@@ -817,12 +817,37 @@
       bridgeSend("selftest", { ok: false, error: String((e && e.message) || e) });
     });
   }
+  /* Read-only probe of the SDK handshake: reports what the embedded document sees and
+     re-sends the SDK's hello once so the host side can observe whether it arrives.
+     Touches no account data, places nothing, only re-fires the same hello the SDK sends. */
+  function bridgeDiag() {
+    var out = { readyState: document.readyState,
+      InlineWidget: ("InlineWidget" in document) ? document.InlineWidget : "absent",
+      opener: !!window.opener };
+    try { out.parentSame = (window.parent === window); } catch (e) { out.parentSame = "blocked"; }
+    var f = state.framework;
+    if (!f) { bridgeSend("diag", { error: "no framework instance", base: out }); return; }
+    out.sentHello = !!f.sentHello;
+    out.inboundPort = f.inboundPort ? "object" : "none";
+    try {
+      var m = new FXB.Message({ msgType: FXB.MessageTypes.REQ_HELLO, widgetId: f.id,
+        supportsInstrumentBuffer: true, wantMessageTypes: Object.keys(f.wantMessageTypes || {}),
+        wantPrices: Object.keys(f.wantPrices || {}), wantInstruments: f.wantInstruments });
+      out.fxMsgBuilt = "ok";
+    } catch (e) { out.fxMsgError = String((e && e.stack) || e); }
+    f.sentHello = false;
+    try { f.SendHello(); out.resend = "sent"; } catch (e) { out.resendError = String((e && e.stack) || e); }
+    bridgeSend("diag", out);
+  }
   window.addEventListener("message", function (ev) {
     var m = ev.data;
     if (!m || m.lcproCC !== true || !m.cmd) return;
     if (bridgeTop() === null) return; /* standalone — ignore */
     if (m.cmd === "ping") bridgeSend("pong", { version: BRIDGE_VERSION });
     else if (m.cmd === "status") bridgeSend("status", bridgeStatus());
+    else if (m.cmd === "diag") {
+      try { bridgeDiag(); } catch (e) { bridgeSend("diag", { error: String((e && e.stack) || e) }); }
+    }
     else if (m.cmd === "selftest") {
       try { bridgeSelfTest(); } catch (e) { bridgeSend("selftest", { ok: false, error: String((e && e.message) || e) }); }
     }
